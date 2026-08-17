@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>몰래 치즈케이크 주기 대작전!</title>
+  <style>
+    :root {
+      --bg-color: #e0f7fa;
+      --panel-bg: rgba(255, 255, 255, 0.85);
+      --primary: #ff80ab;
+      --primary-hover: #ff4081;
+      --accent: #ffd54f;
+      --text: #37474f;
+    }
+
+    * { box-sizing: border-box; font-family: 'Apple SD Gothic Neo', sans-serif; }
+    body {
+      margin: 0; padding: 0;
+      background: linear-gradient(135deg, #e0f2fe 0%, #fce7f3 100%);
+      display: flex; justify-content: center; align-items: center;
+      min-height: 100vh; color: var(--text);
+    }
+
+    .container {
+      width: 100%; max-width: 400px; height: 680px;
+      background: var(--panel-bg);
+      border-radius: 24px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+      border: 4px solid #fff;
+      display: flex; flex-direction: column;
+      position: relative; overflow: hidden; padding: 20px;
+    }
+
+    .screen { display: none; flex-direction: column; height: 100%; align-items: center; }
+    .active { display: flex; }
+
+    /* 타이틀 및 공통 UI */
+    h1 { font-size: 1.3rem; color: #4a5568; margin-top: 10px; text-align: center; }
+    input {
+      width: 80%; padding: 10px; margin: 8px 0;
+      border: 2px solid #cbd5e1; border-radius: 12px;
+      text-align: center; font-size: 1rem; outline: none;
+    }
+    button {
+      width: 80%; padding: 12px; margin-top: 10px;
+      background: var(--primary); color: white; border: none;
+      border-radius: 16px; font-weight: bold; cursor: pointer;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.05); transition: 0.2s;
+    }
+    button:active { transform: scale(0.98); }
+
+    /* 리더보드 */
+    .leaderboard {
+      width: 100%; background: rgba(255,255,255,0.6);
+      border-radius: 16px; padding: 10px; margin-top: 15px;
+      flex-grow: 1; overflow-y: auto;
+    }
+    .rank-item {
+      display: flex; justify-content: space-between;
+      padding: 8px 12px; background: white; margin-bottom: 6px;
+      border-radius: 10px; font-size: 0.9rem;
+    }
+
+    /* 게임 화면 */
+    .game-header { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+    .hearts { color: #ff1744; font-size: 1.2rem; }
+    .target-box {
+      width: 220px; height: 220px; background: #fff;
+      border-radius: 20px; border: 4px solid #fbcfe8;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      margin: 20px 0; position: relative; box-shadow: 0 8px 16px rgba(0,0,0,0.05);
+    }
+    .member-img { font-size: 5rem; }
+    .member-status {
+      position: absolute; bottom: 10px; font-weight: bold;
+      padding: 4px 12px; border-radius: 12px; font-size: 0.85rem;
+    }
+    .status-safe { background: #dcfce7; color: #166534; }
+    .status-watch { background: #fee2e2; color: #991b1b; }
+
+    /* 실패 팝업 Overlay */
+    .overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.4); display: none;
+      justify-content: center; align-items: center; z-index: 10;
+    }
+    .popup {
+      background: white; width: 80%; padding: 20px; border-radius: 20px;
+      text-align: center; border: 3px solid var(--primary);
+    }
+
+    .action-btn {
+      width: 100%; max-width: 200px; height: 60px; font-size: 1.1rem;
+      background: var(--accent); color: #44337a; border-radius: 30px;
+      border: 3px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 1. 메인 / 로긴 화면 -->
+  <div id="start-screen" class="screen active">
+    <h1>🍰 멤버 몰래<br>치즈케이크 주기 대작전!</h1>
+    <input type="text" id="nickname" placeholder="닉네임 입력" maxlength="8">
+    <input type="password" id="pin" placeholder="PIN 번호 (4자리)" maxlength="4" pattern="\d*">
+    <button onclick="startGame()">등록하고 게임 시작하기</button>
+
+    <div class="leaderboard">
+      <div style="font-weight:bold; margin-bottom:8px; text-align:center;">🏆 명예의 전당</div>
+      <div id="rank-list"></div>
+    </div>
+  </div>
+
+  <!-- 2. 게임 진행 화면 -->
+  <div id="game-screen" class="screen">
+    <div class="game-header">
+      <div id="score-display">점수: 0</div>
+      <div id="hearts-display" class="hearts">❤️❤️❤️</div>
+    </div>
+
+    <div class="target-box">
+      <div id="member-avatar" class="member-img">🐱</div>
+      <div id="member-name" style="margin-top:5px; font-weight:bold;">멤버</div>
+      <div id="member-status" class="member-status status-safe">딴청 피우는 중</div>
+    </div>
+
+    <button id="cake-btn" class="action-btn" onmousedown="startGiveCake()" onmouseup="stopGiveCake()" ontouchstart="startGiveCake()" ontouchend="stopGiveCake()">
+      🍰 치즈케이크 주기!
+    </button>
+  </div>
+
+  <!-- 실패 경고 팝업 -->
+  <div id="fail-popup" class="overlay">
+    <div class="popup">
+      <h3 style="color:#e53e3e; margin:0 0 10px 0;">MISSION FAILED</h3>
+      <p id="fail-msg" style="font-weight:bold; font-size:1.1rem;">으악! 걸렸다!</p>
+      <p style="font-size:0.85rem; color:#718096;">"케이크는 혼자 먹는 게 아니다~"</p>
+      <button onclick="closePopup()" style="width:100%; margin-top:10px;">다시 시도 (-1 목숨)</button>
+    </div>
+  </div>
+
+  <!-- 3. 최종 결과 화면 -->
+  <div id="result-screen" class="screen">
+    <h2>😱 목숨이 다했다!</h2>
+    <p id="final-score" style="font-size:1.2rem; font-weight:bold;">성공 횟수: 0회</p>
+    
+    <div class="leaderboard" style="width:100%;">
+      <div style="font-weight:bold; margin-bottom:8px; text-align:center;">🏆 명예의 전당</div>
+      <div id="result-rank-list"></div>
+    </div>
+
+    <button onclick="restartGame()">다시하기</button>
+    <button onclick="goHome()" style="background:#cbd5e1; color:#334155;">처음으로</button>
+  </div>
+</div>
+
+<script>
+  // 게임 상태 변수
+  let score = 0;
+  let hearts = 3;
+  let isWatching = false;
+  let isGivingCake = false;
+  let watchTimer = null;
+  let currentUser = { nick: '', pin: '' };
+
+  // 가상의 멤버 데이터 (원하는 이름/이미지 경로로 변경 가능)
+  const members = [
+    { name: '준혁', icon: '👦' },
+    { name: '성현', icon: '🧑' },
+    { name: '원빈', icon: '👨' }
+  ];
+
+  // 로컬 스토리지에서 명예의 전당 불러오기
+  function getScores() {
+    return JSON.parse(localStorage.getItem('cake_scores') || '[]');
+  }
+
+  function saveScore(nick, pin, score) {
+    let scores = getScores();
+    const existing = scores.find(s => s.nick === nick && s.pin === pin);
+    if (existing) {
+      if (score > existing.score) existing.score = score;
+    } else {
+      scores.push({ nick, pin, score });
+    }
+    scores.sort((a, b) => b.score - a.score);
+    localStorage.setItem('cake_scores', JSON.stringify(scores.slice(0, 10)));
+  }
+
+  function updateRankUI(elementId) {
+    const scores = getScores();
+    const list = document.getElementById(elementId);
+    list.innerHTML = scores.length ? '' : '<div style="text-align:center; color:#94a3b8;">기록이 없습니다.</div>';
+    scores.forEach((s, idx) => {
+      list.innerHTML += `
+        <div class="rank-item">
+          <span>#${idx + 1} ${s.nick}</span>
+          <span style="font-weight:bold; color:var(--primary);">${s.score}점</span>
+        </div>`;
+    });
+  }
+
+  // 화면 전환
+  function showScreen(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(screenId).classList.add('active');
+  }
+
+  // 게임 시작
+  function startGame() {
+    const nick = document.getElementById('nickname').value.trim();
+    const pin = document.getElementById('pin').value.trim();
+
+    if (!nick || pin.length !== 4) {
+      alert('닉네임과 4자리 PIN 번호를 입력해주세요.');
+      return;
+    }
+
+    currentUser = { nick, pin };
+    score = 0;
+    hearts = 3;
+    document.getElementById('score-display').innerText = `점수: ${score}`;
+    updateHeartsUI();
+
+    showScreen('game-screen');
+    nextPattern();
+  }
+
+  function updateHeartsUI() {
+    document.getElementById('hearts-display').innerText = '❤️'.repeat(hearts) + '🖤'.repeat(3 - hearts);
+  }
+
+  // 멤버 감시 패턴 로직
+  function nextPattern() {
+    if (hearts <= 0) return;
+
+    // 랜덤 멤버 선택
+    const member = members[Math.floor(Math.random() * members.length)];
+    document.getElementById('member-avatar').innerText = member.icon;
+    document.getElementById('member-name').innerText = member.name;
+
+    // 안전 상태
+    isWatching = false;
+    const statusEl = document.getElementById('member-status');
+    statusEl.innerText = '딴청 피우는 중';
+    statusEl.className = 'member-status status-safe';
+
+    // 1~3초 후 감시 시작
+    const safeTime = Math.random() * 2000 + 1000;
+    watchTimer = setTimeout(() => {
+      // 보는 중
+      isWatching = true;
+      statusEl.innerText = '👀 보는 중!';
+      statusEl.className = 'member-status status-watch';
+
+      if (isGivingCake) {
+        caught(member.name);
+        return;
+      }
+
+      // 1~2초 후 다시 딴청
+      const watchTime = Math.random() * 1000 + 1000;
+      watchTimer = setTimeout(() => {
+        nextPattern();
+      }, watchTime);
+
+    }, safeTime);
+  }
+
+  // 버튼 누름 처리
+  function startGiveCake() {
+    isGivingCake = true;
+    if (isWatching) {
+      const currentMember = document.getElementById('member-name').innerText;
+      caught(currentMember);
+    }
+  }
+
+  function stopGiveCake() {
+    if (isGivingCake && !isWatching) {
+      score += 10;
+      document.getElementById('score-display').innerText = `점수: ${score}`;
+    }
+    isGivingCake = false;
+  }
+
+  // 걸렸을 때 처리
+  function caught(memberName) {
+    clearTimeout(watchTimer);
+    isGivingCake = false;
+    hearts -= 1;
+    updateHeartsUI();
+
+    document.getElementById('fail-msg').innerText = `으악! ${memberName}에게 걸렸다!`;
+    document.getElementById('fail-popup').style.display = 'flex';
+  }
+
+  function closePopup() {
+    document.getElementById('fail-popup').style.display = 'none';
+    if (hearts <= 0) {
+      endGame();
+    } else {
+      nextPattern();
+    }
+  }
+
+  // 게임 종료
+  function endGame() {
+    saveScore(currentUser.nick, currentUser.pin, score);
+    document.getElementById('final-score').innerText = `최종 점수: ${score}점`;
+    updateRankUI('result-rank-list');
+    showScreen('result-screen');
+  }
+
+  function restartGame() {
+    score = 0;
+    hearts = 3;
+    document.getElementById('score-display').innerText = `점수: ${score}`;
+    updateHeartsUI();
+    showScreen('game-screen');
+    nextPattern();
+  }
+
+  function goHome() {
+    updateRankUI('rank-list');
+    showScreen('start-screen');
+  }
+
+  // 초기화
+  updateRankUI('rank-list');
+</script>
+</body>
+</html>
